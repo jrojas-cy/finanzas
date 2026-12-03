@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La administración del efectivo · Finanzas I</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #E6EAF2;
+    --shadow-d:  rgba(160,174,198,.58);
+    --shadow-l:  rgba(255,255,255,.92);
+    --ink:       #1E3454;
+    --ink-2:     #3B5580;
+    --muted:     #5C6B87;
+    --brand:     #C93B49;
+    --brand-2:   #E05562;
+    --radius:    22px;
+    --font-display: 'Sora', system-ui, sans-serif;
+    --font-body:    'Manrope', system-ui, sans-serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html, body{ background:var(--bg); }
+  body{
+    color:var(--ink); font-family:var(--font-body);
+    font-size:15px; line-height:1.5;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+
+  /* ---------- Fondo vivo ---------- */
+  .bg-fx{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .bg-fx .grid{
+    position:absolute; inset:-10%;
+    background-image:
+      linear-gradient(rgba(30,52,84,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,52,84,.055) 1px, transparent 1px);
+    background-size:64px 64px;
+    -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 50%, #000 30%, transparent 100%);
+    mask-image:radial-gradient(ellipse 70% 60% at 50% 50%, #000 30%, transparent 100%);
+    animation:gridDrift 40s linear infinite;
+  }
+  @keyframes gridDrift{ from{ transform:translate(0,0);} to{ transform:translate(64px,64px);} }
+  .bg-fx .orb{
+    position:absolute; border-radius:50%; filter:blur(70px); opacity:.55;
+    animation:orbFloat 18s ease-in-out infinite alternate;
+  }
+  .bg-fx .orb.a{ width:46vw; height:46vw; left:-12vw; top:-14vw; background:radial-gradient(circle,rgba(255,255,255,.85),transparent 65%); }
+  .bg-fx .orb.b{ width:40vw; height:40vw; right:-10vw; bottom:-12vw; background:radial-gradient(circle,#9DB4D9,transparent 65%); animation-delay:-9s; animation-duration:24s; }
+  @keyframes orbFloat{ from{ transform:translate(0,0) scale(1);} to{ transform:translate(6vw,4vw) scale(1.12);} }
+
+  /* ---------- Piezas neumórficas ---------- */
+  .raised{
+    background:var(--bg); border-radius:var(--radius);
+    box-shadow: 10px 10px 22px var(--shadow-d), -10px -10px 22px var(--shadow-l);
+  }
+  .inset{
+    border-radius:16px;
+    box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l);
+  }
+  .eyebrow{
+    font-family:var(--font-display); font-size:12px; font-weight:600;
+    letter-spacing:.18em; text-transform:uppercase; color:var(--brand);
+  }
+  h1,h2,h3{ font-family:var(--font-display); line-height:1.2; }
+  .icon{
+    width:44px; height:44px; border-radius:14px; flex:none;
+    display:grid; place-items:center; color:var(--brand); font-size:20px;
+    font-family:var(--font-display); font-weight:800;
+    box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l);
+  }
+  .src{ font-size:12px; color:var(--muted); margin-top:14px; }
+  .quote{
+    padding:16px 20px; border-radius:16px; font-family:var(--font-display);
+    font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.45;
+    box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l);
+    border-left:4px solid var(--brand);
+  }
+  .quote small{ display:block; margin-top:6px; font-family:var(--font-body); font-weight:600; font-size:12px; color:var(--muted); }
+
+  /* ---------- Estructura ---------- */
+  .slide{
+    position:relative; z-index:1;
+    min-height:100vh; min-height:100dvh;
+    display:none; align-items:center; justify-content:center;
+    padding:24px 28px 84px;
+  }
+  .slide.active{ display:flex; }
+  .slide-inner{ width:1120px; flex:none; }
+  .slide-head{ margin-bottom:22px; }
+  .slide-head h2{ font-size:30px; font-weight:700; margin:6px 0 0; letter-spacing:-.01em; }
+  .slide-head h2 em{ font-style:normal; color:var(--brand); }
+  .slide-head p{ color:var(--muted); font-size:14.5px; margin-top:8px; max-width:92ch; }
+  .slide-brand{ display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
+  .slide-brand img{ height:46px; width:82px; display:block; }
+  .slide-brand .doc-tag{
+    padding:8px 18px; border-radius:999px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap;
+    box-shadow: 4px 4px 9px var(--shadow-d), -4px -4px 9px var(--shadow-l);
+  }
+
+  /* ---------- Animaciones de revelado ---------- */
+  .slide.active [data-reveal]{
+    animation:reveal .8s var(--ease) backwards;
+    animation-delay:calc(var(--d, 0) * 90ms + 120ms);
+  }
+  @keyframes reveal{
+    from{ opacity:0; transform:translateY(26px) scale(.98); filter:blur(6px); }
+    to{ opacity:1; transform:none; filter:blur(0); }
+  }
+  .slide.active [data-reveal="left"]{ animation-name:revealLeft; }
+  @keyframes revealLeft{
+    from{ opacity:0; transform:translateX(-40px); filter:blur(6px); }
+    to{ opacity:1; transform:none; filter:blur(0); }
+  }
+  .slide.active [data-reveal="pop"]{ animation-name:pop; }
+  @keyframes pop{
+    0%{ opacity:0; transform:scale(.6); }
+    70%{ opacity:1; transform:scale(1.06); }
+    100%{ opacity:1; transform:scale(1); }
+  }
+  .slide.active .grow{ animation:grow 1.2s var(--ease) backwards; animation-delay:calc(var(--d, 0) * 90ms + 300ms); }
+  @keyframes grow{ from{ transform:scaleX(0); } to{ transform:scaleX(1); } }
+  .grow{ transform-origin:left center; }
+
+  /* ---------- Portada ---------- */
+  .cover{ text-align:center; padding:40px 56px 44px; position:relative; overflow:hidden; }
+  .cover::before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255,255,255,.5), transparent 70%);
+  }
+  .cover .uni{ display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:22px; position:relative; }
+  .cover .uni img{ height:62px; width:110px; }
+  .cover .uni span{ text-align:left; font-size:12.5px; font-weight:600; color:var(--muted); line-height:1.4; }
+  .cover .uni span b{ display:block; font-family:var(--font-display); font-size:14px; color:var(--ink); }
+  .coins{ display:inline-flex; align-items:flex-end; gap:12px; height:84px; margin:0 auto 22px; position:relative; }
+  .coins .stack{ display:flex; flex-direction:column-reverse; gap:4px; }
+  .coins .coin{
+    display:block; width:60px; height:13px; border-radius:8px;
+    background:linear-gradient(145deg,var(--brand-2),var(--brand));
+    box-shadow: 4px 4px 9px var(--shadow-d), -3px -3px 8px rgba(255,255,255,.7);
+  }
+  .slide.active .coins .coin{ animation:coinIn .8s var(--ease) backwards; animation-delay:calc(var(--i) * 70ms); }
+  @keyframes coinIn{
+    0%{ opacity:0; transform:translateY(-90px) rotate(-14deg) scale(.6); }
+    60%{ opacity:1; }
+    100%{ opacity:1; transform:none; }
+  }
+  .cover h1{ font-weight:800; font-size:50px; letter-spacing:-.03em; line-height:1.05; position:relative; }
+  .cover h1 em{ font-style:normal; color:var(--brand); }
+  .cover p.lead{ color:var(--muted); font-size:16.5px; max-width:76ch; margin:14px auto 0; position:relative; }
+  .meta-row{ margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; position:relative; }
+  .meta-row + .meta-row{ margin-top:12px; }
+  .meta-chip{
+    padding:9px 20px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted);
+    box-shadow: 4px 4px 9px var(--shadow-d), -4px -4px 9px var(--shadow-l);
+  }
+  .meta-chip b{ color:var(--ink); }
+  .meta-chip.in{ box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l); font-size:12px; }
+
+  /* ---------- Dos columnas ---------- */
+  .two{ display:grid; grid-template-columns:1.1fr .9fr; gap:28px; align-items:stretch; }
+  .two.even{ grid-template-columns:1fr 1fr; }
+  .panel{ padding:28px 30px; }
+  .panel p{ color:var(--muted); font-size:14.5px; }
+  .panel p + p, .panel p + .quote, .panel .quote + p{ margin-top:14px; }
+  .panel p b{ color:var(--ink); }
+  .panel h3{ font-size:16px; margin-bottom:10px; }
+  .panel.center{ display:flex; flex-direction:column; justify-content:center; }
+  .panel.center .formula{ font-size:38px; padding:30px 18px; }
+  .panel.center .legend{ margin-top:22px; }
+
+  /* ---------- Línea de tiempo (intro) ---------- */
+  .gap-tl{ list-style:none; position:relative; display:grid; gap:14px; margin-top:16px; }
+  .gap-tl::before{ content:""; position:absolute; left:16px; top:18px; bottom:18px; width:3px; border-radius:3px; background:linear-gradient(180deg,var(--brand-2),var(--brand)); opacity:.45; }
+  .gap-tl li{ display:flex; gap:14px; align-items:center; position:relative; }
+  .gap-tl .dot{
+    width:35px; height:35px; border-radius:50%; flex:none; display:grid; place-items:center; color:#fff;
+    font-family:var(--font-display); font-weight:800; font-size:14px;
+    background:linear-gradient(145deg,var(--brand-2),var(--brand));
+    box-shadow: 4px 4px 9px var(--shadow-d), -4px -4px 9px var(--shadow-l);
+  }
+  .gap-tl .txt{ font-size:13.5px; color:var(--muted); line-height:1.4; }
+  .gap-tl .txt b{ display:block; color:var(--ink); font-family:var(--font-display); font-size:14px; }
+  .gap-tl li.warn .txt{ padding:10px 14px; border-radius:14px; border:1.5px dashed var(--brand); color:var(--brand); font-weight:700; font-family:var(--font-display); font-size:13px; }
+  .gap-tl li.warn .dot{ background:var(--bg); color:var(--brand); }
+
+  /* ---------- Cards ---------- */
+  .card-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
+  .card-grid.four{ grid-template-columns:repeat(4,1fr); gap:18px; }
+  .card-grid.five{ grid-template-columns:repeat(5,1fr); gap:16px; }
+  .card{
+    padding:22px 20px; display:flex; flex-direction:column; gap:10px;
+    transition:transform .35s var(--ease), box-shadow .35s var(--ease);
+  }
+  .card:hover{ transform:translateY(-6px); box-shadow: 14px 14px 30px var(--shadow-d), -12px -12px 26px var(--shadow-l); }
+  .card h3{ font-size:15px; display:flex; align-items:center; gap:12px; }
+  .card p{ font-size:13.5px; color:var(--muted); }
+  .card .tag{
+    align-self:flex-start; margin-top:auto; font-family:var(--font-display); font-size:10.5px; font-weight:700;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--brand); padding:6px 12px; border-radius:999px;
+    box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l);
+  }
+  .card.stack h3{ flex-direction:column; align-items:flex-start; gap:10px; }
+  .card.compact{ padding:16px 18px; gap:6px; }
+  .card.compact h3{ font-size:14px; gap:10px; }
+  .card.compact p{ font-size:12.5px; line-height:1.45; }
+  .card.compact .icon{ width:32px; height:32px; border-radius:11px; font-size:14px; }
+  .card.note{ justify-content:center; background:linear-gradient(145deg,var(--brand-2),var(--brand)); }
+  .card.note p{ color:#fff; font-family:var(--font-display); font-weight:600; font-size:13.5px; line-height:1.45; }
+
+  .objective{ padding:20px 26px; display:flex; gap:18px; align-items:center; margin-bottom:22px; }
+  .objective p{ font-size:15px; color:var(--muted); }
+  .objective p b{ color:var(--ink); }
+
+  .tile-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .tile{ padding:18px 18px; display:flex; flex-direction:column; gap:10px; justify-content:center; }
+  .tile b{ font-family:var(--font-display); font-size:14px; line-height:1.3; }
+
+  /* ---------- Ejemplo con barras ---------- */
+  .bars{ padding:26px 30px; display:grid; gap:16px; }
+  .bar-row{ display:grid; grid-template-columns:190px 1fr; gap:18px; align-items:center; }
+  .bar-row .lbl{ font-size:13px; color:var(--muted); font-weight:600; line-height:1.35; }
+  .bar-row .lbl b{ display:block; color:var(--ink); font-family:var(--font-display); font-size:14px; }
+  .bar-track{ display:flex; height:46px; border-radius:14px; padding:5px; gap:5px; box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l); }
+  .bar{
+    border-radius:10px; display:flex; align-items:center; padding:0 14px; white-space:nowrap; overflow:hidden;
+    font-family:var(--font-display); font-weight:700; font-size:14px; color:#fff;
+  }
+  .bar.ink{ background:linear-gradient(145deg,var(--ink-2),var(--ink)); }
+  .bar.brand{ background:linear-gradient(145deg,var(--brand-2),var(--brand)); }
+  .bar.ghost{ background:transparent; border:2px dashed var(--muted); color:var(--muted); }
+  .bar.lack{
+    color:var(--brand); border:2px dashed var(--brand); justify-content:center; padding:0 6px; font-size:12px;
+    background:repeating-linear-gradient(135deg, rgba(201,59,73,.14) 0 8px, transparent 8px 16px);
+  }
+  .verdict{ margin-top:20px; display:flex; align-items:center; gap:18px; padding:16px 24px; }
+  .verdict .num{ font-family:var(--font-display); font-weight:800; font-size:32px; color:var(--brand); letter-spacing:-.02em; line-height:1; white-space:nowrap; }
+  .verdict .num small{ font-size:.5em; font-weight:700; margin-right:6px; }
+  .verdict p{ font-size:14px; color:var(--muted); }
+  .verdict p b{ color:var(--ink); }
+
+  /* ---------- Gestión financiera (anidado) ---------- */
+  .nest{ padding:24px; display:flex; flex-direction:column; gap:14px; }
+  .nest > b{ font-family:var(--font-display); font-size:16px; }
+  .nest > span{ font-size:13.5px; color:var(--muted); }
+  .nest .inner{ padding:20px 22px; margin-top:6px; border-left:4px solid var(--brand); }
+  .nest .inner b{ font-family:var(--font-display); font-size:15px; color:var(--brand); display:block; margin-bottom:6px; }
+  .nest .inner span{ font-size:13.5px; color:var(--muted); display:block; }
+  .side-stack{ display:grid; gap:16px; align-content:stretch; }
+
+  /* ---------- Pasos ---------- */
+  .steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; position:relative; }
+  .steps::before{
+    content:""; position:absolute; left:8%; right:8%; top:31px; height:3px;
+    background:linear-gradient(90deg,var(--brand-2),var(--brand)); border-radius:3px; opacity:.5;
+  }
+  .steps.three{ grid-template-columns:repeat(3,1fr); }
+  .step{ text-align:center; position:relative; display:flex; flex-direction:column; }
+  .step .node{
+    width:62px; height:62px; border-radius:50%; margin:0 auto 16px; display:grid; place-items:center;
+    font-family:var(--font-display); font-weight:800; font-size:18px; color:#fff;
+    background:linear-gradient(145deg,var(--brand-2),var(--brand));
+    box-shadow: 6px 6px 13px var(--shadow-d), -6px -6px 13px var(--shadow-l);
+    position:relative; z-index:1;
+  }
+  .step .node::after{ content:""; position:absolute; inset:-8px; border-radius:50%; border:2px solid var(--brand); opacity:0; }
+  .slide.active .step .node::after{ animation:pulse 2.4s ease-out infinite; animation-delay:calc(var(--d) * .4s + .8s); }
+  @keyframes pulse{ 0%{ transform:scale(.7); opacity:.7;} 100%{ transform:scale(1.5); opacity:0;} }
+  .step .body{ padding:20px 16px; flex:1; }
+  .step b{ font-family:var(--font-display); font-size:14.5px; display:block; margin-bottom:6px; }
+  .step span{ font-size:13px; color:var(--muted); display:block; line-height:1.45; }
+  .loop-note{
+    margin:22px auto 0; width:max-content; max-width:100%; padding:11px 22px; border-radius:999px;
+    font-family:var(--font-display); font-size:13.5px; font-weight:600; color:var(--ink);
+    box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l);
+  }
+  .loop-note i{ font-style:normal; color:var(--brand); margin-right:8px; display:inline-block; }
+  .slide.active .loop-note i{ animation:spin 6s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* ---------- Fórmulas ---------- */
+  .formula{
+    font-family:var(--font-display); font-weight:800; font-size:30px; letter-spacing:-.01em; color:var(--ink);
+    text-align:center; padding:20px 18px; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  }
+  .formula em{ font-style:normal; color:var(--brand); }
+  .formula.sm{ font-size:22px; padding:14px 14px; }
+  .frac{ display:inline-flex; flex-direction:column; align-items:center; line-height:1.15; font-size:.82em; }
+  .frac > span:first-child{ padding:0 8px 3px; border-bottom:2.5px solid currentColor; }
+  .frac > span:last-child{ padding:3px 8px 0; }
+  .sqrt{ display:inline-flex; align-items:stretch; }
+  .sqrt::before{ content:"√"; font-size:1.9em; line-height:1; font-weight:400; align-self:center; margin-right:-2px; }
+  .sqrt > span{ border-top:2.5px solid currentColor; padding:5px 4px 0 6px; display:inline-flex; align-items:center; }
+  .legend{ list-style:none; display:grid; gap:8px; margin-top:16px; }
+  .legend li{ display:flex; gap:12px; align-items:baseline; font-size:13.5px; color:var(--muted); }
+  .legend li b{ font-family:var(--font-display); color:var(--brand); min-width:42px; font-size:14px; }
+  .legend.cols{ grid-template-columns:1fr 1fr; }
+
+  /* ---------- Diagrama de periodos ---------- */
+  .tl{ padding:22px 24px 18px; }
+  .tl-row{ display:flex; gap:6px; margin-bottom:6px; }
+  .seg{
+    height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center; padding:0 8px;
+    font-family:var(--font-display); font-weight:700; font-size:13px; color:#fff; white-space:nowrap; overflow:hidden; min-width:0;
+  }
+  .seg.pi{ background:linear-gradient(145deg,var(--ink-2),var(--ink)); }
+  .seg.pmc{ background:linear-gradient(145deg,#7C8DAA,var(--muted)); }
+  .seg.pmp{ background:transparent; border:2px dashed var(--muted); color:var(--muted); }
+  .seg.cc{ background:linear-gradient(145deg,var(--brand-2),var(--brand)); }
+  .tl-axis{ position:relative; height:44px; margin-top:12px; border-top:2px solid rgba(92,107,135,.45); }
+  .tl-axis span{ position:absolute; top:0; transform:translateX(-50%); padding-top:11px; font-size:11.5px; font-weight:700; color:var(--muted); white-space:nowrap; line-height:1.2; text-align:center; }
+  .tl-axis span::before{ content:""; position:absolute; left:50%; top:-5px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:var(--brand); }
+  .tl-axis span:first-child{ transform:none; text-align:left; } .tl-axis span:first-child::before{ left:0; margin-left:0; }
+  .tl-axis span:last-child{ transform:translateX(-100%); text-align:right; } .tl-axis span:last-child::before{ left:auto; right:0; margin-left:0; }
+  .def-list{ display:grid; gap:14px; }
+  .def{ padding:15px 18px; display:flex; gap:14px; align-items:center; }
+  .def .icon{ width:48px; font-size:13px; letter-spacing:.02em; }
+  .def p{ font-size:13.5px; color:var(--muted); line-height:1.45; }
+  .def p b{ display:block; color:var(--ink); font-family:var(--font-display); font-size:14px; }
+
+  /* ---------- Listas con check ---------- */
+  .why{ padding:26px 28px; }
+  .why ul{ list-style:none; display:grid; gap:12px; margin-top:14px; }
+  .why li{ display:flex; gap:12px; align-items:flex-start; font-size:13.5px; color:var(--muted); line-height:1.45; }
+  .why li b{ color:var(--ink); }
+  .mini-check{
+    width:22px; height:22px; border-radius:8px; flex:none; margin-top:1px; display:grid; place-items:center;
+    box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l);
+  }
+  .mini-check::after{
+    content:""; width:9px; height:5px; border-left:2px solid var(--brand); border-bottom:2px solid var(--brand);
+    border-radius:1px; margin-top:-3px; transform:rotate(-45deg);
+  }
+  .mini-check.x::after{ width:10px; height:2px; border:0; background:var(--brand); margin:0; transform:none; border-radius:2px; }
+  .mini-check.up::after{ width:7px; height:7px; border:0; border-top:2px solid var(--ink-2); border-right:2px solid var(--ink-2); margin-top:3px; transform:rotate(-45deg); border-radius:0; }
+
+  /* ---------- Flujo de decisión / ejemplo ---------- */
+  .outcomes{ display:grid; gap:14px; margin-top:14px; }
+  .outcome{ padding:14px 18px; display:flex; gap:14px; align-items:center; }
+  .outcome .pill{
+    flex:none; font-family:var(--font-display); font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:12px; white-space:nowrap; color:#fff;
+    background:linear-gradient(145deg,var(--ink-2),var(--ink));
+  }
+  .outcome.bad .pill{ background:linear-gradient(145deg,var(--brand-2),var(--brand)); }
+  .outcome p{ font-size:13.5px; color:var(--muted); line-height:1.45; }
+  .outcome p b{ color:var(--ink); }
+
+  .flow{ display:grid; grid-template-columns:1fr auto 1fr auto 1.22fr; gap:14px; align-items:stretch; }
+  .flow .arrow{ align-self:center; font-family:var(--font-display); font-size:26px; font-weight:800; color:var(--brand); }
+  .flow .box{ padding:22px 20px; display:flex; flex-direction:column; gap:10px; text-align:center; }
+  .flow .box .k{ font-family:var(--font-display); font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .flow .box h3{ font-size:15.5px; }
+  .flow .data{ list-style:none; display:grid; gap:10px; text-align:left; margin-top:4px; }
+  .flow .data li{ padding:10px 14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  .flow .data li b{ font-family:var(--font-display); color:var(--ink); font-size:14px; white-space:nowrap; }
+  .big{ font-family:var(--font-display); font-weight:800; font-size:36px; color:var(--brand); letter-spacing:-.03em; line-height:1; margin-top:auto; padding-top:6px; white-space:nowrap; }
+  .big small{ font-size:.5em; font-weight:700; letter-spacing:0; }
+  .flow .formula.sm{ font-size:19px; flex-wrap:nowrap; gap:8px; padding:14px 8px; white-space:nowrap; }
+
+  /* ---------- Calculadora ---------- */
+  .calc{ display:grid; grid-template-columns:1fr 1fr; gap:26px; }
+  .calc .controls{ padding:24px 26px; display:grid; gap:15px; align-content:center; }
+  .ctl label{ display:flex; justify-content:space-between; align-items:baseline; font-size:13.5px; font-weight:600; color:var(--muted); margin-bottom:9px; }
+  .ctl label b{ color:var(--ink); }
+  .ctl output{ font-family:var(--font-display); font-weight:700; color:var(--brand); font-size:14.5px; white-space:nowrap; }
+  .calc input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:10px; border-radius:999px; background:var(--bg); outline:none; cursor:pointer; display:block;
+    box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l);
+  }
+  .calc input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:24px; height:24px; border-radius:50%; border:0; cursor:grab;
+    background:linear-gradient(145deg,var(--brand-2),var(--brand));
+    box-shadow: 3px 3px 7px var(--shadow-d), -3px -3px 7px var(--shadow-l);
+  }
+  .calc input[type=range]::-moz-range-thumb{
+    width:24px; height:24px; border-radius:50%; border:0; cursor:grab;
+    background:linear-gradient(145deg,var(--brand-2),var(--brand));
+    box-shadow: 3px 3px 7px var(--shadow-d), -3px -3px 7px var(--shadow-l);
+  }
+  .calc input[type=range]:focus-visible{ outline:2px solid var(--brand); outline-offset:4px; }
+  .calc .results{ display:grid; gap:16px; align-content:stretch; }
+  .res-row{ display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:14px; }
+  .res{ padding:16px 12px; text-align:center; display:flex; flex-direction:column; justify-content:center; }
+  .res .v{ font-family:var(--font-display); font-weight:800; font-size:27px; color:var(--brand); letter-spacing:-.03em; line-height:1.05; white-space:nowrap; }
+  .res .v small{ font-size:.5em; font-weight:700; }
+  .res .l{ font-size:12px; color:var(--muted); font-weight:600; margin-top:6px; line-height:1.3; }
+  .calc .tl{ padding:16px 18px 12px; }
+  .calc .seg{ height:34px; font-size:12px; transition:flex-grow .35s var(--ease); }
+  .calc-msg{ font-size:12.5px; color:var(--muted); padding:12px 16px; line-height:1.45; }
+  .calc-msg b{ color:var(--ink); }
+  .reset{
+    border:0; cursor:pointer; background:var(--bg); color:var(--muted); font-family:var(--font-display); font-weight:600; font-size:12px;
+    padding:8px 16px; border-radius:999px; justify-self:start;
+    box-shadow: 4px 4px 9px var(--shadow-d), -4px -4px 9px var(--shadow-l);
+  }
+  .reset:active{ box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l); }
+
+  /* ---------- Modelos ---------- */
+  .model{ padding:22px 24px; display:flex; flex-direction:column; gap:12px; }
+  .model h3{ font-size:17px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .model h3 span{ font-size:10.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--brand); padding:6px 12px; border-radius:999px; white-space:nowrap;
+    box-shadow: inset 3px 3px 6px var(--shadow-d), inset -3px -3px 6px var(--shadow-l); }
+  .model p{ font-size:13.5px; color:var(--muted); line-height:1.5; }
+  .model p b{ color:var(--ink); }
+  .chart{ padding:10px 12px 6px; }
+  .chart svg{ display:block; width:100%; height:auto; }
+  .chart .axis{ stroke:rgba(92,107,135,.5); stroke-width:1.5; fill:none; }
+  .chart .lim{ stroke:var(--muted); stroke-width:1.5; stroke-dasharray:5 5; fill:none; }
+  .chart .line{ stroke:var(--brand); stroke-width:3; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:0; }
+  .slide.active .chart .line{ animation:draw 2.4s var(--ease) backwards; animation-delay:.7s; }
+  @keyframes draw{ from{ stroke-dashoffset:1; } to{ stroke-dashoffset:0; } }
+  .chart text{ font-family:var(--font-body); font-size:10.5px; font-weight:700; fill:var(--muted); }
+  .model .legend{ margin-top:0; gap:5px; }
+  .model .legend li{ font-size:12.5px; }
+  .model .legend li b{ min-width:18px; }
+
+  /* ---------- Comparación ---------- */
+  .versus{ display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .versus .why{ padding:22px 26px; }
+  .versus h3{ font-size:16px; display:flex; align-items:center; gap:12px; }
+  .versus .why ul{ gap:10px; }
+  .versus .why li{ color:var(--ink); font-weight:500; }
+  .wide-quote{ margin-top:20px; }
+
+  /* ---------- Bibliografía ---------- */
+  .refs{ padding:24px 28px; display:grid; grid-template-columns:1fr 1fr; gap:0 34px; align-items:start; }
+  .refs ol{ list-style:none; }
+  .refs li{ font-size:11.5px; line-height:1.45; color:var(--muted); padding-left:18px; text-indent:-18px; margin-bottom:9px; overflow-wrap:anywhere; }
+  .refs li b{ color:var(--ink); font-weight:700; }
+  .refs li a{ color:var(--ink-2); text-decoration:none; border-bottom:1px solid rgba(59,85,128,.35); }
+
+  /* ---------- Cierre ---------- */
+  .cta-panel{ padding:48px 56px; text-align:center; position:relative; overflow:hidden; }
+  .cta-panel img{ height:70px; width:124px; display:block; margin:0 auto 16px; }
+  .cta-panel h2{ font-size:46px; margin:10px 0 12px; letter-spacing:-.02em; font-weight:800; }
+  .cta-panel h2 em{ font-style:normal; color:var(--brand); }
+  .cta-panel > p{ color:var(--muted); max-width:56ch; margin:0 auto 6px; font-size:16px; }
+
+  /* ---------- Navegación / progreso ---------- */
+  .progress{ position:fixed; left:0; top:0; height:4px; width:100%; z-index:60; background:rgba(160,174,198,.25); }
+  .progress b{ display:block; height:100%; width:0; background:linear-gradient(90deg,var(--brand-2),var(--brand)); transition:width .6s var(--ease); }
+  .deck-nav{ position:fixed; right:26px; bottom:22px; z-index:50; display:flex; align-items:center; gap:12px; }
+  .nav-btn{
+    width:46px; height:46px; border-radius:14px; border:0; cursor:pointer; background:var(--bg); color:var(--ink);
+    font-size:17px; font-weight:700; display:grid; place-items:center;
+    box-shadow: 6px 6px 13px var(--shadow-d), -6px -6px 13px var(--shadow-l);
+    transition:box-shadow .15s ease, transform .15s ease;
+  }
+  .nav-btn:hover{ transform:translateY(-1px); }
+  .nav-btn:active{ box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l); transform:none; }
+  .nav-btn:disabled{ opacity:.4; cursor:default; }
+  .slide-counter{
+    font-family:var(--font-display); font-size:12.5px; font-weight:600; color:var(--muted);
+    padding:10px 16px; border-radius:999px;
+    box-shadow: inset 4px 4px 9px var(--shadow-d), inset -4px -4px 9px var(--shadow-l);
+  }
+  .slide-counter b{ color:var(--brand); }
+  .kbd-hint{ position:fixed; left:26px; bottom:30px; z-index:50; font-size:11.5px; color:var(--muted); opacity:.75; }
+
+  /* ---------- Responsive (tabletas y teléfonos: sin escalado, con scroll) ----------
+     Solo en pantalla: al imprimir, el ancho de la hoja no debe activar el diseño móvil. */
+  @media screen and (max-width:899px){
+    .slide{ align-items:flex-start; padding:28px 16px 110px; }
+    .slide-inner{ width:100%; }
+    .two, .two.even, .calc, .versus{ grid-template-columns:1fr; }
+    .card-grid, .card-grid.four, .card-grid.five{ grid-template-columns:repeat(2,1fr); }
+    .steps, .steps.three{ grid-template-columns:repeat(2,1fr); } .steps::before{ display:none; }
+    .flow{ grid-template-columns:1fr; } .flow .arrow{ justify-self:center; transform:rotate(90deg); }
+    .refs{ grid-template-columns:1fr; }
+    .cover{ padding:30px 22px; } .cover h1{ font-size:34px; }
+    .cta-panel{ padding:34px 22px; } .cta-panel h2{ font-size:32px; }
+    .slide-head h2{ font-size:24px; }
+    .bar-row{ grid-template-columns:1fr; gap:6px; }
+    .objective, .verdict{ flex-direction:column; align-items:flex-start; }
+    .loop-note{ width:auto; border-radius:18px; }
+  }
+  @media screen and (max-width:640px){
+    .card-grid, .card-grid.four, .card-grid.five, .steps, .steps.three, .tile-grid, .res-row, .legend.cols{ grid-template-columns:1fr; }
+    .kbd-hint{ display:none; }
+    .slide-brand .doc-tag{ white-space:normal; font-size:11px; }
+    .deck-nav{ right:14px; bottom:14px; gap:8px; }
+    .nav-btn{ width:40px; height:40px; font-size:15px; border-radius:12px; }
+    .slide-counter{ padding:8px 12px; font-size:11.5px; }
+    .seg{ font-size:11px; } .tl-axis span{ font-size:10px; white-space:normal; width:70px; }
+    .formula{ font-size:22px; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+
+  /* ---------- Impresión / PDF ---------- */
+  @page{ size:A4 landscape; margin:0; }
+  @media print{
+    *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; animation:none !important; }
+    .deck-nav, .kbd-hint, .progress, .bg-fx, .reset{ display:none !important; }
+    /* Cada diapositiva es un bloque indivisible del alto exacto de la página */
+    .slide{ display:flex !important; align-items:center; height:100vh; min-height:0; overflow:hidden; padding:24px 30px; page-break-after:always; break-after:page; break-inside:avoid; }
+    .slide:last-of-type{ page-break-after:auto; break-after:auto; }
+    .slide-inner{ width:1120px !important; zoom:.92 !important; }
+    .raised{ box-shadow: 6px 6px 14px var(--shadow-d), -6px -6px 14px var(--shadow-l); }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-fx" aria-hidden="true">
+  <div class="grid"></div>
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+</div>
+<div class="progress" aria-hidden="true"><b id="prog"></b></div>
+
+<!-- ══════════════ 1 · PORTADA ══════════════ -->
+<section class="slide active">
+  <div class="slide-inner">
+    <div class="cover raised">
+      <div class="uni" data-reveal style="--d:0">
+        <img src="logo-usanjose.png" alt="Universidad de San José">
+        <span><b>Universidad de San José</b>Facultad de Ciencias de la Administración</span>
+      </div>
+      <div class="coins" aria-hidden="true">
+        <span class="stack"><i class="coin" style="--i:0"></i><i class="coin" style="--i:1"></i></span>
+        <span class="stack"><i class="coin" style="--i:2"></i><i class="coin" style="--i:3"></i><i class="coin" style="--i:4"></i></span>
+        <span class="stack"><i class="coin" style="--i:5"></i><i class="coin" style="--i:6"></i><i class="coin" style="--i:7"></i><i class="coin" style="--i:8"></i></span>
+        <span class="stack"><i class="coin" style="--i:9"></i><i class="coin" style="--i:10"></i><i class="coin" style="--i:11"></i><i class="coin" style="--i:12"></i><i class="coin" style="--i:13"></i></span>
+      </div>
+      <h1 data-reveal style="--d:10">La administración del <em>efectivo</em></h1>
+      <p class="lead" data-reveal style="--d:11">Ciclo de caja, efectivo mínimo y estrategias para mantener la liquidez de la empresa.</p>
+      <div class="meta-row" data-reveal style="--d:12">
+        <span class="meta-chip"><b>Carlos Andrés Artavia Rodríguez</b></span>
+        <span class="meta-chip"><b>Hilma Moreno Corea</b></span>
+        <span class="meta-chip"><b>Nataly Alvarez Mendez</b></span>
+      </div>
+      <div class="meta-row" data-reveal style="--d:13">
+        <span class="meta-chip in">Prof. Lic. Patricia Lavadi Benavides</span>
+        <span class="meta-chip in">Finanzas I</span>
+        <span class="meta-chip in">2026</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 2 · INTRODUCCIÓN ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Introducción</span>
+      <h2>Vender no es lo mismo que <em>tener efectivo</em></h2>
+    </div>
+    <div class="two">
+      <div class="panel raised" data-reveal="left" style="--d:2">
+        <p>La <b>gestión financiera</b> es un elemento fundamental de las empresas: sostiene su funcionamiento y pesa en la toma de decisiones.</p>
+        <div class="quote">«La gestión financiera comprende la planificación, organización, dirección y control de los recursos financieros de una empresa, con el propósito de optimizar su utilización, reducir riesgos y favorecer la estabilidad y el crecimiento empresarial.»<small>Universidad Europea (2025)</small></div>
+        <p>Dentro de esos recursos, el <b>efectivo</b> forma parte de los activos y es el que se usa para cubrir los gastos y garantizar el funcionamiento diario.</p>
+      </div>
+      <div class="panel raised" data-reveal style="--d:3">
+        <span class="eyebrow">El problema es el tiempo</span>
+        <ul class="gap-tl">
+          <li data-reveal="pop" style="--d:5"><span class="dot">1</span><span class="txt"><b>La empresa vende a crédito</b>Hay un buen ingreso registrado, pero el dinero aún no entra al banco.</span></li>
+          <li data-reveal="pop" style="--d:7"><span class="dot">2</span><span class="txt"><b>Mientras tanto, surgen obligaciones</b>Pagos que debían cubrirse con ese dinero.</span></li>
+          <li class="warn" data-reveal="pop" style="--d:9"><span class="dot">!</span><span class="txt">Periodo de espera = problema de liquidez</span></li>
+          <li data-reveal="pop" style="--d:11"><span class="dot">3</span><span class="txt"><b>El cliente paga</b>El efectivo queda disponible hasta después.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 3 · OBJETIVOS ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Objetivos</span>
+      <h2>Qué busca <em>este trabajo</em></h2>
+    </div>
+    <div class="objective raised" data-reveal="left" style="--d:2">
+      <span class="icon">◎</span>
+      <p><b>Objetivo general.</b> Analizar la importancia de la administración del efectivo en las empresas, considerando el ciclo de caja, la rotación del efectivo, la determinación del efectivo mínimo para la operación y las principales estrategias para su adecuada administración.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card raised" data-reveal style="--d:3">
+        <h3><span class="icon">1</span> Explicar</h3>
+        <p>El ciclo de caja y la rotación del efectivo, considerando su importancia para el manejo de los recursos financieros de la empresa.</p>
+        <span class="tag">Ciclo de caja</span>
+      </div>
+      <div class="card raised" data-reveal style="--d:4">
+        <h3><span class="icon">2</span> Determinar</h3>
+        <p>El efectivo mínimo necesario para cubrir adecuadamente las operaciones y necesidades financieras de la empresa.</p>
+        <span class="tag">Efectivo mínimo</span>
+      </div>
+      <div class="card raised" data-reveal style="--d:5">
+        <h3><span class="icon">3</span> Analizar</h3>
+        <p>Las diferentes estrategias que puede implementar una empresa para optimizar el uso de sus recursos y mejorar su liquidez.</p>
+        <span class="tag">Estrategias</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 4 · CONCEPTO ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Administración del efectivo</span>
+      <h2>Controlar lo que <em>entra y lo que sale</em></h2>
+    </div>
+    <div class="two">
+      <div class="panel raised" data-reveal="left" style="--d:2">
+        <p>Es el <b>conjunto de medidas, procesos y decisiones</b> que una empresa implementa para controlar las entradas y salidas de dinero, asegurándose de mantener una disponibilidad adecuada de sus recursos.</p>
+        <p>Su finalidad: contar con <b>suficiente efectivo para cumplir las obligaciones de cada mes</b>.</p>
+        <div class="quote">El efectivo es el activo de mayor liquidez: puede usarse de inmediato para pagar, cumplir obligaciones y desarrollar las operaciones.<small>Pichol (2021)</small></div>
+      </div>
+      <div class="tile-grid">
+        <div class="tile raised" data-reveal="pop" style="--d:3"><span class="icon">⛨</span><b>Evitar faltantes de efectivo</b></div>
+        <div class="tile raised" data-reveal="pop" style="--d:4"><span class="icon">◔</span><b>Prever necesidades de dinero a futuro</b></div>
+        <div class="tile raised" data-reveal="pop" style="--d:5"><span class="icon">↗</span><b>Aprovechar los excedentes disponibles</b></div>
+        <div class="tile raised" data-reveal="pop" style="--d:6"><span class="icon">⟳</span><b>Evitar recursos monetarios inactivos</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 5 · EJEMPLO ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Ejemplo</span>
+      <h2>Buenas ventas, <em>caja insuficiente</em></h2>
+      <p>Una empresa tiene efectivo disponible, vende a crédito durante el mes y debe atender sus obligaciones.</p>
+    </div>
+    <div class="bars raised" data-reveal style="--d:2">
+      <div class="bar-row">
+        <span class="lbl"><b>Efectivo disponible</b>Lo que hay hoy en caja</span>
+        <div class="bar-track">
+          <span class="bar ink grow" style="width:85.7%; --d:4">CRC <span data-count="600000" style="margin-left:5px">600&nbsp;000</span></span>
+          <span class="bar lack" style="flex:1; --d:14" data-reveal="pop">Faltante</span>
+        </div>
+      </div>
+      <div class="bar-row">
+        <span class="lbl"><b>Venta del mes · a crédito</b>Por cobrar: todavía no es efectivo</span>
+        <div class="bar-track">
+          <span class="bar ghost grow" style="width:71.4%; --d:7">CRC <span data-count="500000" style="margin-left:5px">500&nbsp;000</span></span>
+        </div>
+      </div>
+      <div class="bar-row">
+        <span class="lbl"><b>Obligaciones</b>Lo que hay que pagar ahora</span>
+        <div class="bar-track">
+          <span class="bar brand grow" style="width:100%; --d:10">CRC <span data-count="700000" style="margin-left:5px">700&nbsp;000</span></span>
+        </div>
+      </div>
+    </div>
+    <div class="verdict raised" data-reveal="pop" style="--d:14">
+      <div class="num"><small>CRC</small><span data-count="100000">100&nbsp;000</span></div>
+      <p><b>de faltante de efectivo.</b> La venta existe, pero no está disponible: la empresa probablemente se vea obligada a buscar financiamiento.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 6 · GESTIÓN FINANCIERA ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Relación con la gestión financiera</span>
+      <h2>Una pieza de la <em>gestión financiera</em></h2>
+    </div>
+    <div class="two even">
+      <div class="nest raised" data-reveal="left" style="--d:2">
+        <b>Gestión financiera</b>
+        <span>Se enfoca en administrar las finanzas de la empresa en general.</span>
+        <div class="inner inset" data-reveal="pop" style="--d:5">
+          <b>Administración del efectivo</b>
+          <span>Supervisa las entradas y salidas de dinero y asegura la disponibilidad necesaria para cumplir todos los compromisos, sin atrasos en la operación.</span>
+        </div>
+      </div>
+      <div class="side-stack">
+        <div class="def raised" data-reveal style="--d:3"><span class="icon">L</span><p><b>Liquidez</b>Depende del efectivo disponible: permite cumplir con los compromisos de corto plazo.</p></div>
+        <div class="def raised" data-reveal style="--d:4"><span class="icon">S</span><p><b>Solvencia</b>Refleja el respaldo de la empresa para poder cubrir esos compromisos.</p></div>
+        <div class="quote" data-reveal style="--d:6">Una buena administración del efectivo contribuye a mantener tanto la liquidez como la estabilidad financiera.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 7 · CICLO DE CAJA ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Ciclo de caja</span>
+      <h2>El viaje de ida y vuelta <em>del dinero</em></h2>
+      <p>Tiempo que transcurre desde que la empresa utiliza el dinero para comprar materiales o mercancía hasta que lo recupera con el cobro de las ventas realizadas (Mira, 2018).</p>
+    </div>
+    <div class="steps">
+      <div class="step" data-reveal="pop" style="--d:2"><div class="node" style="--d:0">1</div><div class="body raised"><b>Compra</b><span>Se utiliza el dinero para adquirir los materiales necesarios para la producción.</span></div></div>
+      <div class="step" data-reveal="pop" style="--d:3"><div class="node" style="--d:1">2</div><div class="body raised"><b>Inventario</b><span>Los productos pasan a formar parte del inventario, listos para venderse.</span></div></div>
+      <div class="step" data-reveal="pop" style="--d:4"><div class="node" style="--d:2">3</div><div class="body raised"><b>Venta</b><span>De contado o a crédito: el pago llega de inmediato o después de un periodo.</span></div></div>
+      <div class="step" data-reveal="pop" style="--d:5"><div class="node" style="--d:3">4</div><div class="body raised"><b>Cobro</b><span>La empresa recibe el pago del cliente y recupera el dinero invertido.</span></div></div>
+    </div>
+    <div class="loop-note" data-reveal style="--d:7"><i>↻</i>El dinero recuperado permite continuar con las operaciones de la empresa</div>
+  </div>
+</section>
+
+<!-- ══════════════ 8 · ETAPAS Y CÁLCULO ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Etapas y cálculo del ciclo de caja</span>
+      <h2>Tres periodos, <em>una fórmula</em></h2>
+    </div>
+    <div class="two even">
+      <div>
+        <div class="def-list">
+          <div class="def raised" data-reveal="left" style="--d:2"><span class="icon">PI</span><p><b>Periodo de inventario</b>Tiempo promedio que tarda la empresa en vender sus productos.</p></div>
+          <div class="def raised" data-reveal="left" style="--d:3"><span class="icon">PMC</span><p><b>Periodo promedio de cobro</b>Tiempo promedio que tarda en recibir el dinero de las ventas a crédito.</p></div>
+          <div class="def raised" data-reveal="left" style="--d:4"><span class="icon">PMP</span><p><b>Periodo promedio de pago</b>Tiempo promedio que tarda en pagar las compras a crédito a sus proveedores.</p></div>
+        </div>
+        <p class="src" data-reveal style="--d:5">Fuente: Campos y Bermúdez (2022).</p>
+      </div>
+      <div>
+        <div class="formula raised" data-reveal="pop" style="--d:5"><em>CC</em> = PI + PMC − PMP</div>
+        <div class="tl inset" style="margin-top:18px; --d:6" data-reveal>
+          <div class="tl-row"><span class="seg pi grow" style="flex:5; --d:8">PI</span><span class="seg pmc grow" style="flex:4; --d:11">PMC</span></div>
+          <div class="tl-row"><span class="seg pmp grow" style="flex:3.5; --d:14">PMP</span><span class="seg cc grow" style="flex:5.5; --d:17">CC · Ciclo de caja</span></div>
+          <div class="tl-axis" aria-hidden="true">
+            <span style="left:0">Compra</span>
+            <span style="left:38.9%">Pago al<br>proveedor</span>
+            <span style="left:55.6%">Venta</span>
+            <span style="left:100%">Cobro</span>
+          </div>
+        </div>
+        <p class="src" data-reveal style="--d:8">El resultado se expresa en días: el tiempo que la empresa necesita financiar sus operaciones antes de recuperar el efectivo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 9 · EFECTIVO MÍNIMO ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Efectivo mínimo</span>
+      <h2>La reserva que mantiene <em>la operación en marcha</em></h2>
+    </div>
+    <div class="two even">
+      <div class="panel raised" data-reveal="left" style="--d:2">
+        <p>Es la <b>cantidad de dinero que una empresa necesita mantener disponible</b> para atender sus obligaciones y continuar sus actividades sin enfrentar dificultades de liquidez.</p>
+        <p>Funciona como una <b>reserva</b>: cubre salarios, servicios públicos, alquileres y proveedores cuando los ingresos no llegan en el mismo momento en que deben hacerse los pagos, y absorbe gastos inesperados o atrasos en los cobros.</p>
+        <div class="quote">No existe una cantidad única: cada negocio tiene distintos niveles de ventas, gastos, obligaciones y tiempos de recuperación del dinero.</div>
+      </div>
+      <div class="why raised" data-reveal style="--d:3">
+        <span class="eyebrow">Por qué determinarlo</span>
+        <ul>
+          <li data-reveal style="--d:4"><span class="mini-check"></span><span><b>Garantizar el cumplimiento de los pagos</b> con una cantidad mínima de dinero siempre disponible.</span></li>
+          <li data-reveal style="--d:5"><span class="mini-check"></span><span><b>Prevenir problemas de liquidez</b> en los periodos en que los gastos superan a los ingresos.</span></li>
+          <li data-reveal style="--d:6"><span class="mini-check"></span><span><b>Evitar préstamos innecesarios</b> para gastos que pudieron preverse.</span></li>
+          <li data-reveal style="--d:7"><span class="mini-check"></span><span><b>Mantener la continuidad de las operaciones</b> aun con atrasos en los cobros o bajas temporales en las ventas.</span></li>
+          <li data-reveal style="--d:8"><span class="mini-check"></span><span><b>Aprovechar mejor los recursos</b>: el dinero de más puede ir a actividades productivas o inversiones de corto plazo.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 10 · FACTORES ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Factores a considerar</span>
+      <h2>¿De qué depende <em>el monto</em>?</h2>
+      <p>Para establecer cuánto dinero necesita mantener una empresa hay que analizar cinco aspectos de su funcionamiento.</p>
+    </div>
+    <div class="card-grid five">
+      <div class="card stack raised" data-reveal style="--d:2">
+        <h3><span class="icon">▤</span> Gastos operativos</h3>
+        <p>Pagos habituales: salarios, alquileres, servicios públicos, transporte y compras.</p>
+      </div>
+      <div class="card stack raised" data-reveal style="--d:3">
+        <h3><span class="icon">◷</span> Frecuencia de los ingresos</h3>
+        <p>Algunos negocios cobran a diario; otros dependen de pagos semanales o mensuales.</p>
+      </div>
+      <div class="card stack raised" data-reveal style="--d:4">
+        <h3><span class="icon">⇄</span> Plazo de cobro a clientes</h3>
+        <p>Con ventas a crédito el dinero tarda días o semanas en entrar: se necesita más efectivo disponible.</p>
+      </div>
+      <div class="card stack raised" data-reveal style="--d:5">
+        <h3><span class="icon">∿</span> Variaciones en las ventas</h3>
+        <p>Hay temporadas en que las ventas aumentan y otras en que disminuyen.</p>
+      </div>
+      <div class="card stack raised" data-reveal style="--d:6">
+        <h3><span class="icon">!</span> Gastos imprevistos</h3>
+        <p>Una cantidad adicional para reparaciones, daños en equipos o aumentos inesperados de costos.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 11 · MÉTODO 1 ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Métodos · 1 de 3</span>
+      <h2>Presupuesto de <em>efectivo</em></h2>
+      <p>Una proyección de los ingresos y egresos que tendrá la empresa durante un periodo determinado.</p>
+    </div>
+    <div class="two even">
+      <div class="panel center raised" data-reveal="left" style="--d:2">
+        <div class="formula inset"><em>EF</em> = EI + I − E</div>
+        <ul class="legend cols">
+          <li><b>EF</b> Efectivo final</li>
+          <li><b>EI</b> Efectivo inicial</li>
+          <li><b>I</b> Ingresos de efectivo</li>
+          <li><b>E</b> Egresos de efectivo</li>
+        </ul>
+      </div>
+      <div class="panel raised" data-reveal style="--d:3">
+        <span class="eyebrow">Después se compara con el mínimo deseado</span>
+        <div class="outcomes">
+          <div class="outcome inset" data-reveal="pop" style="--d:5"><span class="pill">EF ≥ mínimo</span><p><b>Excedente.</b> La empresa cubre sus compromisos y conserva el saldo que desea mantener.</p></div>
+          <div class="outcome bad inset" data-reveal="pop" style="--d:7"><span class="pill">EF &lt; mínimo</span><p><b>Faltante.</b> Hay que cubrir la diferencia: mejorar los cobros, reducir gastos o solicitar financiamiento.</p></div>
+        </div>
+        <p class="src">Permite anticipar las necesidades de dinero antes de que se presenten problemas (OpenStax, s. f.).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 12 · MÉTODO 2 ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Métodos · 2 de 3</span>
+      <h2>Desembolsos y <em>rotación del efectivo</em></h2>
+      <p>Relaciona el dinero que la empresa necesita para cubrir sus operaciones con el tiempo que tarda en recuperarlo.</p>
+    </div>
+    <div class="flow">
+      <div class="box raised" data-reveal="left" style="--d:2">
+        <span class="k">Datos del ejemplo</span>
+        <ul class="data">
+          <li class="inset"><span>Desembolsos operativos anuales (DOA)</span><b>€36&nbsp;000&nbsp;000</b></li>
+          <li class="inset"><span>Ciclo de conversión del efectivo (CCE)</span><b>45 días</b></li>
+          <li class="inset"><span>Año comercial</span><b>360 días</b></li>
+        </ul>
+      </div>
+      <span class="arrow" data-reveal="pop" style="--d:4">→</span>
+      <div class="box raised" data-reveal style="--d:5">
+        <span class="k">Paso 1</span>
+        <h3>Rotación del efectivo</h3>
+        <div class="formula sm inset">RE = <span class="frac"><span>360</span><span>CCE</span></span> = <span class="frac"><span>360</span><span>45</span></span></div>
+        <div class="big"><span data-count="8">8</span> <small>veces al año</small></div>
+      </div>
+      <span class="arrow" data-reveal="pop" style="--d:8">→</span>
+      <div class="box raised" data-reveal style="--d:9">
+        <span class="k">Paso 2</span>
+        <h3>Efectivo mínimo estimado</h3>
+        <div class="formula sm inset">EM = <span class="frac"><span>DOA</span><span>RE</span></span> = <span class="frac"><span>36&nbsp;000&nbsp;000</span><span>8</span></span></div>
+        <div class="big"><small>€</small><span data-count="4500000">4&nbsp;500&nbsp;000</span></div>
+      </div>
+    </div>
+    <p class="src" data-reveal style="--d:12">Es una estimación, no una cantidad obligatoria: debe ajustarse según las fechas reales de cobro y pago, los gastos extraordinarios y el nivel de seguridad que la administración considere necesario.</p>
+  </div>
+</section>
+
+<!-- ══════════════ 13 · CALCULADORA ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Pruébelo en vivo</span>
+      <h2>¿Y si la empresa <em>cobra más rápido</em>?</h2>
+      <p>Mueva los controles: el ciclo de caja, la rotación y el efectivo mínimo se recalculan con las fórmulas anteriores.</p>
+    </div>
+    <div class="calc">
+      <div class="controls raised" data-reveal="left" style="--d:2">
+        <div class="ctl"><label for="cPI"><span><b>PI</b> · Periodo de inventario</span><output id="oPI">40 días</output></label><input type="range" id="cPI" min="0" max="120" step="1" value="40"></div>
+        <div class="ctl"><label for="cPMC"><span><b>PMC</b> · Periodo promedio de cobro</span><output id="oPMC">35 días</output></label><input type="range" id="cPMC" min="0" max="120" step="1" value="35"></div>
+        <div class="ctl"><label for="cPMP"><span><b>PMP</b> · Periodo promedio de pago</span><output id="oPMP">30 días</output></label><input type="range" id="cPMP" min="0" max="120" step="1" value="30"></div>
+        <div class="ctl"><label for="cDOA"><span><b>DOA</b> · Desembolsos operativos anuales</span><output id="oDOA">€36&nbsp;000&nbsp;000</output></label><input type="range" id="cDOA" min="6" max="120" step="1" value="36"></div>
+        <button class="reset" id="cReset" type="button">↺ Volver al ejemplo</button>
+      </div>
+      <div class="results" data-reveal style="--d:3">
+        <div class="res-row">
+          <div class="res raised"><div class="v"><span id="rCC">45</span> <small>días</small></div><div class="l">Ciclo de caja</div></div>
+          <div class="res raised"><div class="v"><span id="rRE">8,0</span> <small>veces</small></div><div class="l">Rotación del efectivo</div></div>
+          <div class="res raised"><div class="v"><small>€</small><span id="rEM">4&nbsp;500&nbsp;000</span></div><div class="l">Efectivo mínimo estimado</div></div>
+        </div>
+        <div class="tl inset">
+          <div class="tl-row"><span class="seg pi" id="sPI" style="flex:40 1 0">PI</span><span class="seg pmc" id="sPMC" style="flex:35 1 0">PMC</span></div>
+          <div class="tl-row"><span class="seg pmp" id="sPMP" style="flex:30 1 0">PMP</span><span class="seg cc" id="sCC" style="flex:45 1 0">CC</span></div>
+        </div>
+        <div class="calc-msg inset" id="cMsg"><b>CC = 40 + 35 − 30 = 45 días.</b> La empresa debe financiar 45 días de operación antes de recuperar su efectivo.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 14 · MODELOS ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Métodos · 3 de 3</span>
+      <h2>Modelos de <em>saldo óptimo</em></h2>
+      <p>Ayudan a determinar cuánto efectivo conviene mantener, considerando el costo de disponer de dinero y el costo de conseguirlo cuando hace falta.</p>
+    </div>
+    <div class="two even">
+      <div class="model raised" data-reveal="left" style="--d:2">
+        <h3>Modelo de Baumol <span>Flujos constantes</span></h3>
+        <p>Para necesidades de dinero <b>relativamente constantes y previsibles</b>. Equilibra el costo de convertir inversiones en efectivo y el costo de oportunidad de mantener dinero sin invertir.</p>
+        <div class="chart inset">
+          <svg viewBox="0 0 510 112" role="img" aria-label="Esquema: el saldo baja de forma constante y se repone hasta C*">
+            <path class="axis" d="M54 8 V96 H500"/>
+            <path class="lim" d="M54 22 H500"/>
+            <path class="line" pathLength="1" d="M54 22 L164 96 V22 L274 96 V22 L384 96 V22 L494 96"/>
+            <text x="28" y="26">C*</text><text x="36" y="100">0</text><text x="458" y="110">tiempo</text>
+          </svg>
+        </div>
+        <div style="display:flex; gap:18px; align-items:center">
+          <div class="formula sm" style="padding:0; flex:none">C* = <span class="sqrt"><span><span class="frac"><span>2 · F · T</span><span>i</span></span></span></span></div>
+          <ul class="legend">
+            <li><b>F</b> Costo fijo de cada conversión</li>
+            <li><b>T</b> Necesidad total de efectivo del periodo</li>
+            <li><b>i</b> Tasa de interés que se deja de obtener</li>
+          </ul>
+        </div>
+      </div>
+      <div class="model raised" data-reveal style="--d:3">
+        <h3>Modelo de Miller y Orr <span>Flujos variables</span></h3>
+        <p>Para movimientos de efectivo <b>variables</b>, que no siguen un comportamiento uniforme. Establece límites para controlar el saldo.</p>
+        <div class="chart inset">
+          <svg viewBox="0 0 510 112" role="img" aria-label="Esquema: el saldo fluctúa entre un límite inferior y uno superior">
+            <path class="axis" d="M54 8 V104 H500"/>
+            <path class="lim" d="M54 20 H500"/><path class="lim" d="M54 88 H500"/>
+            <path class="line" pathLength="1" d="M54 58 L76 50 L96 62 L118 44 L138 52 L160 32 L179 38 L199 20 V56 L221 64 L240 54 L263 72 L282 66 L305 80 L324 74 L343 88 V56 L366 46 L385 58 L407 40 L427 50 L449 34 L472 44 L494 30"/>
+            <text x="404" y="14">Límite superior</text><text x="62" y="101">Límite inferior</text>
+          </svg>
+        </div>
+        <ul class="legend">
+          <li><b>↑</b> Al alcanzar el límite superior, el excedente se destina a inversiones líquidas.</li>
+          <li><b>↓</b> Al llegar al límite inferior, se recuperan recursos de esas inversiones.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 15 · DEMASIADO O MUY POCO ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Consecuencias</span>
+      <h2>Ni de más, <em>ni de menos</em></h2>
+    </div>
+    <div class="versus">
+      <div class="why raised" data-reveal="left" style="--d:2">
+        <h3><span class="icon">−</span> Cuando mantiene poco efectivo</h3>
+        <ul>
+          <li><span class="mini-check x"></span><span>Puede atrasarse en el pago a proveedores.</span></li>
+          <li><span class="mini-check x"></span><span>Tiene dificultades para cancelar salarios y servicios.</span></li>
+          <li><span class="mini-check x"></span><span>Corre el riesgo de interrumpir sus operaciones.</span></li>
+          <li><span class="mini-check x"></span><span>Puede perder oportunidades de compra o inversión.</span></li>
+          <li><span class="mini-check x"></span><span>Puede necesitar préstamos de emergencia.</span></li>
+        </ul>
+      </div>
+      <div class="why raised" data-reveal style="--d:3">
+        <h3><span class="icon">+</span> Cuando mantiene demasiado efectivo</h3>
+        <ul>
+          <li><span class="mini-check up"></span><span>Puede desaprovechar oportunidades de inversión.</span></li>
+          <li><span class="mini-check up"></span><span>Mantiene recursos sin generar suficientes beneficios.</span></li>
+          <li><span class="mini-check up"></span><span>Puede disminuir la rentabilidad de sus activos.</span></li>
+          <li><span class="mini-check up"></span><span>Tiene dinero que podría utilizarse para mejorar las operaciones o reducir deudas.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="quote wide-quote" data-reveal style="--d:5">El objetivo no consiste en acumular la mayor cantidad posible de dinero, sino en conservar un saldo que permita atender las necesidades del negocio sin mantener recursos innecesariamente inmovilizados.</div>
+  </div>
+</section>
+
+<!-- ══════════════ 16 · PLANIFICACIÓN ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Efectivo mínimo y planificación financiera</span>
+      <h2>Un cálculo que <em>se revisa</em></h2>
+      <p>No basta con calcular una cantidad una sola vez: los ingresos, los gastos y las condiciones de operación pueden cambiar.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card raised" data-reveal style="--d:2">
+        <h3><span class="icon">▲</span> Temporada alta</h3>
+        <p>Con mayor actividad comercial se necesita más efectivo: hay que adquirir más mercadería o contratar personal adicional.</p>
+      </div>
+      <div class="card raised" data-reveal style="--d:3">
+        <h3><span class="icon">⇄</span> Más ventas a crédito</h3>
+        <p>Las necesidades cambian cuando aumenta el número de clientes que compran a crédito.</p>
+      </div>
+      <div class="card raised" data-reveal style="--d:4">
+        <h3><span class="icon">◆</span> Nuevas condiciones de pago</h3>
+        <p>También cambian cuando los proveedores modifican las condiciones de pago.</p>
+      </div>
+    </div>
+    <div class="steps three" style="margin-top:36px">
+      <div class="step" data-reveal="pop" style="--d:5"><div class="node" style="--d:0">1</div><div class="body raised"><b>Revisar</b><span>periódicamente el saldo mínimo establecido.</span></div></div>
+      <div class="step" data-reveal="pop" style="--d:6"><div class="node" style="--d:1">2</div><div class="body raised"><b>Comparar</b><span>con los movimientos reales de dinero.</span></div></div>
+      <div class="step" data-reveal="pop" style="--d:7"><div class="node" style="--d:2">3</div><div class="body raised"><b>Ajustar</b><span>para mantener una cantidad adecuada.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 17 · ESTRATEGIAS ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Estrategias de administración del efectivo</span>
+      <h2>Siete acciones para <em>cuidar la liquidez</em></h2>
+      <p>Una buena administración del efectivo permite mantener la liquidez, cumplir con las obligaciones financieras y aprovechar mejor los recursos (Association for Financial Professionals, s. f.).</p>
+    </div>
+    <div class="card-grid four">
+      <div class="card compact raised" data-reveal style="--d:2"><h3><span class="icon">1</span> Acelerar el cobro</h3><p>Recordatorios, fechas claras de pago y varios medios para cancelar.</p></div>
+      <div class="card compact raised" data-reveal style="--d:3"><h3><span class="icon">2</span> Controlar los gastos</h3><p>Revisarlos periódicamente y comparar precios entre proveedores.</p></div>
+      <div class="card compact raised" data-reveal style="--d:4"><h3><span class="icon">3</span> Planificar ingresos y pagos</h3><p>Un calendario de salarios, servicios, alquileres y proveedores.</p></div>
+      <div class="card compact raised" data-reveal style="--d:5"><h3><span class="icon">4</span> Presupuestar el efectivo</h3><p>Identificar con anticipación posibles faltantes o excedentes.</p></div>
+      <div class="card compact raised" data-reveal style="--d:6"><h3><span class="icon">5</span> Administrar los pagos</h3><p>Aprovechar los plazos de crédito de los proveedores, sin adelantar dinero.</p></div>
+      <div class="card compact raised" data-reveal style="--d:7"><h3><span class="icon">6</span> Mantener una reserva</h3><p>Dinero guardado para emergencias, imprevistos o situaciones difíciles.</p></div>
+      <div class="card compact raised" data-reveal style="--d:8"><h3><span class="icon">7</span> Invertir los excedentes</h3><p>En opciones seguras que den rendimiento sin comprometer la operación.</p></div>
+      <div class="card compact note raised" data-reveal="pop" style="--d:10"><p>No se trata solamente de recibir más dinero, sino de saber cuándo utilizarlo y cómo distribuirlo.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 18 · CONCLUSIÓN ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Conclusión</span>
+      <h2>Administrar el efectivo es <em>saber utilizarlo</em></h2>
+    </div>
+    <div class="card-grid">
+      <div class="card raised" data-reveal style="--d:2">
+        <h3><span class="icon">1</span> Control</h3>
+        <p>Mantener un control adecuado del dinero que ingresa y sale permite cumplir con las obligaciones, cubrir los gastos y evitar problemas de liquidez.</p>
+        <span class="tag">Funcionamiento y crecimiento</span>
+      </div>
+      <div class="card raised" data-reveal style="--d:3">
+        <h3><span class="icon">2</span> Herramientas</h3>
+        <p>El ciclo de caja, la rotación del efectivo y el efectivo mínimo ayudan a conocer cuánto dinero necesita la empresa para mantener sus operaciones.</p>
+        <span class="tag">Medir para decidir</span>
+      </div>
+      <div class="card raised" data-reveal style="--d:4">
+        <h3><span class="icon">3</span> Estrategia</h3>
+        <p>Elaborar presupuestos, controlar los gastos, agilizar los cobros y organizar los pagos a proveedores permite aprovechar mejor los recursos financieros.</p>
+        <span class="tag">Liquidez</span>
+      </div>
+    </div>
+    <div class="quote wide-quote" data-reveal style="--d:6">Administrar correctamente el efectivo no consiste solamente en tener dinero disponible, sino en saber utilizarlo de manera responsable y estratégica: contribuye a la estabilidad económica, facilita la toma de decisiones y abre mayores oportunidades de crecimiento.</div>
+  </div>
+</section>
+
+<!-- ══════════════ 19 · BIBLIOGRAFÍA ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="slide-brand" data-reveal="left" style="--d:0">
+      <img src="logo-usanjose.png" alt="Universidad de San José">
+      <span class="doc-tag">Finanzas I · La administración del efectivo</span>
+    </div>
+    <div class="slide-head" data-reveal style="--d:1">
+      <span class="eyebrow">Bibliografía</span>
+      <h2>Fuentes <em>consultadas</em></h2>
+    </div>
+    <div class="refs raised" data-reveal style="--d:2">
+      <ol>
+        <li><b>Baumol, W. J.</b> (1952). The transactions demand for cash: An inventory theoretic approach. <i>The Quarterly Journal of Economics, 66</i>(4), 545–556. <a href="https://doi.org/10.2307/1882104">https://doi.org/10.2307/1882104</a></li>
+        <li><b>Campos Campos, D., &amp; Bermúdez Carrillo, L. A.</b> (2022). La importancia de la administración eficiente del ciclo operativo en las pymes de Santa Cruz y Carrillo. <i>InterSedes, 23</i>(48), 75–93. <a href="https://doi.org/10.15517/isucr.v23i48.49652">https://doi.org/10.15517/isucr.v23i48.49652</a></li>
+        <li><b>CEUPE.</b> (s. f.). <i>Cash flow: importancia diaria en la gestión empresarial.</i> <a href="https://www.ceupe.com/blog/que-importancia-tiene-el-cash-flow-en-una-empresa.html">https://www.ceupe.com/blog/que-importancia-tiene-el-cash-flow-en-una-empresa.html</a></li>
+        <li><b>Corporate Finance Institute.</b> (s. f.). <i>Cash management.</i> <a href="https://corporatefinanceinstitute.com/resources/capital-markets/cash-management/">https://corporatefinanceinstitute.com/resources/capital-markets/cash-management/</a></li>
+        <li><b>Dahlquist, J., &amp; Knight, R.</b> (2022). <i>Principles of finance</i> (cap. 19, secciones 19.3 «Cash management» y 19.6, y cap. 18.5). OpenStax. <a href="https://openstax.org/books/principles-finance/pages/19-3-cash-management">https://openstax.org/books/principles-finance/pages/19-3-cash-management</a></li>
+        <li><b>Gerencie.com.</b> (2026, 17 de septiembre). <i>Administración del efectivo: qué es, herramientas y análisis del flujo de efectivo.</i> <a href="https://www.gerencie.com/administracion-del-efectivo.html">https://www.gerencie.com/administracion-del-efectivo.html</a></li>
+        <li><b>Gitman, L. J., &amp; Zutter, C. J.</b> (2012). <i>Principios de administración financiera</i> (12.ª ed.). Pearson Educación.</li>
+      </ol>
+      <ol>
+        <li><b>Miller, M. H., &amp; Orr, D.</b> (1966). A model of the demand for money by firms. <i>The Quarterly Journal of Economics, 80</i>(3), 413–435.</li>
+        <li><b>Mira, M.</b> (2018, 12 de noviembre). <i>Ciclo de caja.</i> Estrategias de Inversión. <a href="https://www.estrategiasdeinversion.com/herramientas/diccionario/analisis-fundamental/ciclo-de-caja-t-95">https://www.estrategiasdeinversion.com/herramientas/diccionario/analisis-fundamental/ciclo-de-caja-t-95</a></li>
+        <li><b>OpenStax.</b> (s. f.). <i>Principles of managerial accounting</i> (sección 7.3 «Prepare financial budgets»). Rice University. <a href="https://openstax.org/books/principles-managerial-accounting/pages/7-3-prepare-financial-budgets">https://openstax.org/books/principles-managerial-accounting/pages/7-3-prepare-financial-budgets</a></li>
+        <li><b>Pichol, M.</b> (2021, 25 de noviembre). <i>Dinero en efectivo: ¿tiene los días contados?</i> Agicap. <a href="https://agicap.com/es/articulo/efectivo-tiene-los-dias-contados/">https://agicap.com/es/articulo/efectivo-tiene-los-dias-contados/</a></li>
+        <li><b>Ross, S. A., Westerfield, R. W., &amp; Jordan, B. D.</b> (2022). <i>Fundamentos de finanzas corporativas</i> (13.ª ed.). McGraw-Hill Interamericana. <a href="https://opacbiblioteca.unibe.edu.do">https://opacbiblioteca.unibe.edu.do</a></li>
+        <li><b>Universidad Europea.</b> (2025, 24 de noviembre). <i>Gestión financiera: qué es, cómo funciona y por qué es tan importante en una empresa.</i> <a href="https://universidadeuropea.com/blog/que-es-gestion-financiera/">https://universidadeuropea.com/blog/que-es-gestion-financiera/</a></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 20 · CIERRE ══════════════ -->
+<section class="slide">
+  <div class="slide-inner">
+    <div class="cta-panel raised">
+      <img src="logo-usanjose.png" alt="Universidad de San José" data-reveal="pop" style="--d:0">
+      <span class="eyebrow" data-reveal style="--d:1">La administración del efectivo</span>
+      <h2 data-reveal style="--d:2">¡Muchas <em>gracias</em>!</h2>
+      <p data-reveal style="--d:3">¿Preguntas o comentarios?</p>
+      <div class="meta-row">
+        <span class="meta-chip" data-reveal="pop" style="--d:4"><b>Carlos Andrés Artavia Rodríguez</b></span>
+        <span class="meta-chip" data-reveal="pop" style="--d:5"><b>Hilma Moreno Corea</b></span>
+        <span class="meta-chip" data-reveal="pop" style="--d:6"><b>Nataly Alvarez Mendez</b></span>
+      </div>
+      <div class="meta-row" data-reveal style="--d:7">
+        <span class="meta-chip in">Finanzas I · 2026</span>
+        <span class="meta-chip in">Facultad de Ciencias de la Administración</span>
+        <span class="meta-chip in">Universidad de San José</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="kbd-hint">← → para navegar · F pantalla completa</div>
+<div class="deck-nav">
+  <button class="nav-btn" id="prev" title="Anterior">‹</button>
+  <span class="slide-counter"><b id="cur">1</b> / <span id="total">20</span></span>
+  <button class="nav-btn" id="next" title="Siguiente">›</button>
+  <button class="nav-btn" id="fs" title="Pantalla completa (F)">⛶</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const cur = document.getElementById('cur');
+  const total = document.getElementById('total');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const prog = document.getElementById('prog');
+  let i = 0;
+  total.textContent = slides.length;
+
+  const NBSP = ' ';
+  const miles = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+
+  /* ---------- Conteo animado (el valor final ya está escrito en el HTML) ---------- */
+  function countUp(el){
+    const target = parseFloat(el.dataset.count);
+    const dec = parseInt(el.dataset.dec || '0', 10);
+    const fmt = v => dec ? v.toFixed(dec).replace('.', ',') : miles(v);
+    const dur = 1400, t0 = performance.now(), run = ++el._run || (el._run = 1);
+    function tick(t){
+      if (el._run !== run) return;
+      const p = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(target * e);
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- Escalado: el contenido se diseña a 1120 × 570 y crece con la pantalla ---------- */
+  const STAGE_W = 1120, STAGE_H = 570;
+  function fit(){
+    const s = slides[i], inner = s.querySelector('.slide-inner');
+    if (window.innerWidth < 900){ inner.style.zoom = ''; return; }
+    inner.style.zoom = 1;
+    const cs = getComputedStyle(s);
+    const availW = window.innerWidth  - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = window.innerHeight - parseFloat(cs.paddingTop)  - parseFloat(cs.paddingBottom);
+    const base = Math.min(availW / STAGE_W, availH / STAGE_H);
+    const z = Math.min(base, availH / inner.offsetHeight);
+    inner.style.zoom = Math.max(.5, Math.min(z, 2.4)).toFixed(3);
+  }
+
+  function show(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => {
+      const on = k === i;
+      s.classList.toggle('active', on);
+      if (on){
+        // Reinicia las animaciones cada vez que se entra a la diapositiva
+        s.querySelectorAll('[data-reveal], .coin, .grow, .chart .line').forEach(el => {
+          el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+        });
+        setTimeout(() => { if (k === i) s.querySelectorAll('[data-count]').forEach(countUp); }, 350);
+      }
+    });
+    cur.textContent = i + 1;
+    prevBtn.disabled = i === 0;
+    nextBtn.disabled = i === slides.length - 1;
+    prog.style.width = ((i + 1) / slides.length * 100) + '%';
+    fit();
+    window.scrollTo(0, 0);
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
+  }
+
+  prevBtn.addEventListener('click', () => show(i - 1));
+  nextBtn.addEventListener('click', () => show(i + 1));
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.addEventListener('hashchange', () => {
+    const n = parseInt(location.hash.slice(1), 10);
+    if (n && n - 1 !== i) show(n - 1);
+  });
+  window.addEventListener('beforeprint', () => {
+    slides.forEach(s => {
+      s.querySelector('.slide-inner').style.zoom = '';
+      s.querySelectorAll('[data-count]').forEach(el => {
+        el._run = (el._run || 0) + 1;
+        const dec = parseInt(el.dataset.dec || '0', 10), v = parseFloat(el.dataset.count);
+        el.textContent = dec ? v.toFixed(dec).replace('.', ',') : miles(v);
+      });
+    });
+  });
+  window.addEventListener('afterprint', fit);
+
+  const fsBtn = document.getElementById('fs');
+  function toggleFullscreen(){
+    const el = document.documentElement;
+    if (!document.fullscreenElement){
+      (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+    }
+  }
+  fsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶';
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const inField = e.target && e.target.tagName === 'INPUT';
+    if (e.key === 'f' || e.key === 'F'){ e.preventDefault(); toggleFullscreen(); return; }
+    if (inField && e.key !== 'PageDown' && e.key !== 'PageUp') return;   // las flechas mueven el control
+    if (['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home'){ e.preventDefault(); show(0); }
+    if (e.key === 'End') { e.preventDefault(); show(slides.length - 1); }
+  });
+
+  let x0 = null;
+  document.addEventListener('touchstart', e => {
+    x0 = (e.target && e.target.tagName === 'INPUT') ? null : e.touches[0].clientX;
+  }, {passive:true});
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 60) show(i + (dx < 0 ? 1 : -1));
+    x0 = null;
+  }, {passive:true});
+
+  /* ---------- Calculadora del ciclo de caja ---------- */
+  (function(){
+    const $ = id => document.getElementById(id);
+    const inp = { PI:$('cPI'), PMC:$('cPMC'), PMP:$('cPMP'), DOA:$('cDOA') };
+    const defaults = { PI:40, PMC:35, PMP:30, DOA:36 };
+    function calc(){
+      const pi = +inp.PI.value, pmc = +inp.PMC.value, pmp = +inp.PMP.value, doa = +inp.DOA.value * 1e6;
+      const cc = pi + pmc - pmp;
+      $('oPI').textContent  = pi  + ' días';
+      $('oPMC').textContent = pmc + ' días';
+      $('oPMP').textContent = pmp + ' días';
+      $('oDOA').textContent = '€' + miles(doa);
+      const ccTxt = String(cc).replace('-', '−');
+      $('rCC').textContent = ccTxt;
+      const op = pi + pmc;
+      $('sPI').style.flex  = pi  + ' 1 0';  $('sPI').style.display  = pi  ? '' : 'none';
+      $('sPMC').style.flex = pmc + ' 1 0';  $('sPMC').style.display = pmc ? '' : 'none';
+      const pmpShown = Math.min(pmp, op);
+      $('sPMP').style.flex = pmpShown + ' 1 0';        $('sPMP').style.display = pmpShown ? '' : 'none';
+      $('sCC').style.flex  = Math.max(cc, 0) + ' 1 0'; $('sCC').style.display  = cc > 0 ? '' : 'none';
+      const formula = 'CC = ' + pi + ' + ' + pmc + ' − ' + pmp + ' = ' + ccTxt + ' días.';
+      if (cc > 0){
+        const re = 360 / cc, em = doa / re;
+        $('rRE').textContent = re.toFixed(1).replace('.', ',');
+        $('rEM').textContent = miles(em);
+        $('cMsg').innerHTML = '<b>' + formula + '</b> La empresa debe financiar ' + cc + (cc === 1 ? ' día' : ' días') +
+          ' de operación antes de recuperar su efectivo.';
+      } else {
+        $('rRE').textContent = '—';
+        $('rEM').textContent = '—';
+        $('cMsg').innerHTML = '<b>' + formula + '</b> La empresa paga a sus proveedores cuando ya cobró sus ventas (o al mismo tiempo): ' +
+          'con un ciclo de 0 días o menos, la fórmula de rotación no aplica.';
+      }
+    }
+    Object.values(inp).forEach(el => el.addEventListener('input', calc));
+    $('cReset').addEventListener('click', () => {
+      Object.keys(inp).forEach(k => { inp[k].value = defaults[k]; });
+      calc();
+    });
+    calc();
+  })();
+
+  const start = parseInt(location.hash.slice(1), 10);
+  show(start ? start - 1 : 0);
+</script>
+</body>
+</html>
